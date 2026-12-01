@@ -1,3 +1,8 @@
+document.getElementById('form-login').addEventListener('submit', function (e) {
+    e.preventDefault();
+    window.location.hash = 'dashboard';
+});
+
 /* SIGAP - CRUD local para Productos y Pedidos
    Tecnología: HTML + CSS + JavaScript. Persistencia de demostración con localStorage.
    No sustituye una API, servidor ni base de datos compartida.
