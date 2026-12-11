@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -44,7 +45,7 @@
             </div>
 
 
-            <div class="pedidos-grid">
+            <div class="pedidos-grid" data-crud-list="orders">
 
                 <article class="pedido-card">
 
@@ -72,6 +73,18 @@
                     <small>
                         Fase: Preparación
                     </small>
+
+                    <div class="acciones">
+
+                        <a href="order_update.html" class="btn btn-principal">
+                            Actualizar
+                        </a>
+
+                        <a href="order_delete.html" class="btn btn-secundario">
+                            Eliminar
+                        </a>
+
+                    </div>
 
                 </article>
 
@@ -103,6 +116,18 @@
                         Fase: Producto recibido
                     </small>
 
+                    <div class="acciones">
+
+                        <a href="order_update.html" class="btn btn-principal">
+                            Actualizar
+                        </a>
+
+                        <a href="order_delete.html" class="btn btn-secundario">
+                            Eliminar
+                        </a>
+
+                    </div>
+
                 </article>
 
             </div>
@@ -110,5 +135,6 @@
         </main>
 
     </section>
+    <script src="../../../assets/dashboard/js/script.js"></script>
 </body>
 </html>

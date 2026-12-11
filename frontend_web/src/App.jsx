@@ -1,13 +1,271 @@
 // src/App.jsx
-import './App.css'
+import { useEffect, useState } from "react";
+import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import Usuarios from "./views/modules/Usuarios";
+import Productos from "./views/modules/Productos";
+import Pedidos from "./views/modules/Pedidos";
+import Ventas from "./views/modules/Ventas";
+import PQRS from "./views/modules/PQRS";
+import {
+  pedidosService,
+  pqrsService,
+  productosService,
+  usuariosService,
+  ventasService,
+} from "./services/sigapService";
 
-function App() {
+const MODULOS_NAV = [
+  { to: "/usuarios", label: "👥 Usuarios" },
+  { to: "/productos", label: "📦 Productos" },
+  { to: "/pedidos", label: "🚚 Pedidos" },
+  { to: "/ventas", label: "🧾 Ventas" },
+  { to: "/pqrs", label: "📩 PQRS" },
+];
+
+function DashboardResumen() {
+  const [stats, setStats] = useState({
+    productos: 0,
+    pedidos: 0,
+    ventas: 0,
+    pqrs: 0,
+    usuarios: 0,
+  });
+
+  useEffect(() => {
+    let active = true;
+
+    async function cargar() {
+      const [u, pr, pe, v, pq] = await Promise.all([
+        usuariosService.getAll().catch(() => []),
+        productosService.getAll().catch(() => []),
+        pedidosService.getAll().catch(() => []),
+        ventasService.getAll().catch(() => []),
+        pqrsService.getAll().catch(() => []),
+      ]);
+
+      if (!active) return;
+      setStats({
+        usuarios: Array.isArray(u) ? u.length : 0,
+        productos: Array.isArray(pr) ? pr.length : 0,
+        pedidos: Array.isArray(pe) ? pe.length : 0,
+        ventas: Array.isArray(v) ? v.length : 0,
+        pqrs: Array.isArray(pq) ? pq.length : 0,
+      });
+    }
+
+    cargar();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <div>
-      <h1>Sistema de Información Web</h1>
-      <p>Configuración inicial completada</p>
+      <div className="titulo-seccion">
+        <div>
+          <h2>Dashboard</h2>
+          <p>Resumen general del sistema — Panela Buenos Aires</p>
+        </div>
+      </div>
+
+      <div className="estadisticas">
+        <div className="estadistica">
+          <span>👥</span>
+          <div>
+            <small>Usuarios</small>
+            <strong>{stats.usuarios}</strong>
+          </div>
+        </div>
+
+        <div className="estadistica">
+          <span>📦</span>
+          <div>
+            <small>Productos</small>
+            <strong>{stats.productos}</strong>
+          </div>
+        </div>
+
+        <div className="estadistica">
+          <span>🧾</span>
+          <div>
+            <small>Ventas</small>
+            <strong>{stats.ventas}</strong>
+          </div>
+        </div>
+
+        <div className="estadistica">
+          <span>🚚</span>
+          <div>
+            <small>Pedidos</small>
+            <strong>{stats.pedidos}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="dashboard-grid">
+        <div className="panel">
+          <div className="panel-titulo">
+            <h3>Accesos rápidos</h3>
+          </div>
+          <div className="accesos">
+            <Link to="/productos">
+              <span>📦</span>
+              Gestionar producto
+            </Link>
+            <Link to="/ventas">
+              <span>🧾</span>
+              Registrar venta
+            </Link>
+            <Link to="/pedidos">
+              <span>🚚</span>
+              Registrar pedido
+            </Link>
+            <Link to="/pqrs">
+              <span>📩</span>
+              Gestionar PQRS ({stats.pqrs})
+            </Link>
+          </div>
+        </div>
+
+        <div className="panel">
+          <div className="panel-titulo">
+            <h3>Actividad reciente</h3>
+          </div>
+          <div className="actividad">
+            <p>📦 Catálogo de panela sincronizado ({stats.productos} registros)</p>
+            <p>🧾 Ventas activas registradas ({stats.ventas} operaciones)</p>
+            <p>🚚 Seguimiento de pedidos y empaquetado ({stats.pedidos} órdenes)</p>
+            <p>📩 Tickets PQRS en control ({stats.pqrs} radicados)</p>
+          </div>
+        </div>
+      </div>
     </div>
-  )
+  );
 }
 
-export default App
+function LoginVista({ onLogin }) {
+  const [correo, setCorreo] = useState("daniel@panelabuenosaires.local");
+  const [password, setPassword] = useState("");
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onLogin();
+  };
+
+  return (
+    <div className="pantalla">
+      <div className="login-contenedor">
+        <div className="login-logo">
+          <div className="logo-icon">S</div>
+          <h1>SIGAP</h1>
+          <p>Inicio de sesión — Panela Buenos Aires</p>
+        </div>
+
+        <form className="formulario" onSubmit={handleSubmit}>
+          <label htmlFor="login-correo">Correo electrónico</label>
+          <input
+            id="login-correo"
+            type="email"
+            placeholder="Ingrese su correo"
+            value={correo}
+            onChange={(e) => setCorreo(e.target.value)}
+            required
+          />
+
+          <label htmlFor="login-clave">Contraseña</label>
+          <input
+            id="login-clave"
+            type="password"
+            placeholder="Ingrese su contraseña"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+
+          <button type="submit" className="btn btn-principal btn-completo">
+            Ingresar
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [sesionActiva, setSesionActiva] = useState(true);
+
+  if (!sesionActiva) {
+    return <LoginVista onLogin={() => setSesionActiva(true)} />;
+  }
+
+  return (
+    <div className="pantalla pantalla-app">
+      <header className="app-header">
+        <div className="header-marca">
+          <div className="header-marca-badge">S</div>
+          <div>
+            <strong>SIGAP</strong>
+            <span>Panel administrativo — Panela Buenos Aires</span>
+          </div>
+        </div>
+
+        <div className="header-derecha">
+          <div className="usuario-header">
+            <span>👤</span>
+            <div>
+              <strong>Administrador SIGAP</strong>
+              <small>Administrador</small>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="cerrar-sesion"
+            onClick={() => setSesionActiva(false)}
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      </header>
+
+      <div className="app-layout">
+        <aside className="sidebar">
+          <div className="menu-titulo">MENÚ PRINCIPAL</div>
+
+          <NavLink
+            to="/dashboard"
+            className={({ isActive }) =>
+              isActive ? "menu-item activo-menu" : "menu-item"
+            }
+          >
+            🏠 Dashboard
+          </NavLink>
+
+          {MODULOS_NAV.map((mod) => (
+            <NavLink
+              key={mod.to}
+              to={mod.to}
+              className={({ isActive }) =>
+                isActive ? "menu-item activo-menu" : "menu-item"
+              }
+            >
+              {mod.label}
+            </NavLink>
+          ))}
+        </aside>
+
+        <main className="contenido-app">
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<DashboardResumen />} />
+            <Route path="/usuarios" element={<Usuarios />} />
+            <Route path="/productos" element={<Productos />} />
+            <Route path="/pedidos" element={<Pedidos />} />
+            <Route path="/ventas" element={<Ventas />} />
+            <Route path="/pqrs" element={<PQRS />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  );
+}
