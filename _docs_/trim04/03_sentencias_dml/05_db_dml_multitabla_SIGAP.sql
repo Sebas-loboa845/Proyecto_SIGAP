@@ -33,13 +33,15 @@
 /* ************************************************************************************* */
 /*                                                                                       */
 /* NOTAS PARA USAR ESTE ARCHIVO                                                          */
-/* - Primero: USE db_sigap; y cargar los datos correctos (1_dml_insercion.sql).          */
+/* - Primero: USE db_sigap; y cargar los datos correctos (03_db_dml_datos.sql).          */
 /*   Sin datos, las consultas devuelven vacio.                                           */
-/* - Los ids (id_venta = 6, id_estado_pago = 1, etc.) y los nombres de las tablas de     */
-/*   catalogo ('Entregada', 'Enviada', 'Vendedor', 'Empleado', 'Cliente') son SUPUESTOS: */
-/*   ajustalos a los datos que tengas cargados.                                          */
+/* - Los ids (id_venta = 1, id_rol = 4, etc.) son SUPUESTOS: ajustalos a los datos que   */
+/*   tengas cargados.                                                                    */
+/* - Los estados ya no son tablas de catalogo: son columnas ENUM y se comparan como      */
+/*   texto (V.estado = 'Entregada', R.nombre = 'Cliente').                               */
 /* - En SIGAP la tabla venta NO guarda el total: se calcula con                          */
-/*   SUM(cantidad * precio_unitario) sobre detalle_venta.                                */
+/*   SUM(cantidad * precio_unitario) sobre detalle_venta (o con la vista v_venta_total). */
+/* - El stock tampoco se guarda: se consulta en la vista v_producto_stock.               */
 /* - Cuando una tabla tiene alias (AS V), las columnas se califican con el alias         */
 /*   (V.id_venta), no con el nombre original de la tabla.                                */
 /* ************************************************************************************* */
@@ -60,11 +62,11 @@ USE db_sigap;
 --      indices ni AUTO_INCREMENT.                                                       --
 -- ------------------------------------------------------------------------------------- --
 CREATE TABLE pago_pendiente SELECT * FROM pago
-WHERE id_estado_pago = 1;
+WHERE estado = 'Pendiente';
 
 -- -------------------------------------------
 DELETE FROM pago
-WHERE id_estado_pago = 1;
+WHERE estado = 'Pendiente';
 
 -- ------------------------------------------------------------------------------------- --
 -- 1.2. Datos Anexados. ---------------------------------------------------------------- --
@@ -171,25 +173,24 @@ ON V.id_vendedor = S.id_usuario;
 --          SELECT __ FROM __ INNER JOIN __ ON __.__ = __.__ : ------------------------- --
 -- ------------------------------------------------------------------------------------- --
 -- Consultar los usuarios con su rol
-SELECT R.id_rol, R.nombre_rol, U.id_usuario, U.nombre, U.apellido, U.correo
+SELECT R.id_rol, R.nombre AS nombre_rol, U.id_usuario, U.nombre, U.apellido, U.correo
 FROM rol AS R
 INNER JOIN usuario AS U
 ON R.id_rol = U.id_rol;
 
 -- ------------------------------------------------------------------------------------- --
--- Consultar las ventas con su cliente, su vendedor y su estado
+-- Consultar las ventas con su cliente, su vendedor y su estado (el estado es una
+-- columna ENUM de venta: ya no hay tabla estado_venta)
 SELECT V.id_venta, V.fecha_venta, V.direccion_entrega,
 C.id_usuario AS id_cliente, C.nombre AS nombre_cliente, C.apellido AS apellido_cliente,
 C.correo AS correo_cliente,
 S.nombre AS nombre_vendedor, S.apellido AS apellido_vendedor,
-E.nombre AS estado_venta
+V.estado AS estado_venta
 FROM venta AS V
 INNER JOIN usuario AS C
 ON V.id_cliente = C.id_usuario
 INNER JOIN usuario AS S
-ON V.id_vendedor = S.id_usuario
-INNER JOIN estado_venta AS E
-ON V.id_estado_venta = E.id_estado_venta;
+ON V.id_vendedor = S.id_usuario;
 
 -- ------------------------------------------------------------------------------------- --
 -- Consultar el detalle de cada venta con el nombre del producto
@@ -217,23 +218,19 @@ ON U.id_usuario = V.id_cliente;
 --          WHERE, OPERADORES, ORDER BY : ---------------------------------------------- --
 -- ------------------------------------------------------------------------------------- --
 SELECT V.id_venta, U.id_usuario, U.nombre, U.apellido, U.correo,
-V.fecha_venta, V.direccion_entrega, E.nombre AS estado_venta
+V.fecha_venta, V.direccion_entrega, V.estado AS estado_venta
 FROM usuario AS U
 INNER JOIN venta AS V
 ON U.id_usuario = V.id_cliente
-INNER JOIN estado_venta AS E
-ON V.id_estado_venta = E.id_estado_venta
-WHERE E.nombre = 'Entregada' OR E.nombre = 'Enviada'
+WHERE V.estado = 'Entregada' OR V.estado = 'Enviada'
 ORDER BY V.fecha_venta DESC;
 
 SELECT V.id_venta, U.id_usuario, U.nombre, U.apellido, U.correo,
-V.fecha_venta, V.direccion_entrega, E.nombre AS estado_venta
+V.fecha_venta, V.direccion_entrega, V.estado AS estado_venta
 FROM usuario AS U
 INNER JOIN venta AS V
 ON U.id_usuario = V.id_cliente
-INNER JOIN estado_venta AS E
-ON V.id_estado_venta = E.id_estado_venta
-WHERE V.direccion_entrega LIKE '%Medellín%' AND E.nombre = 'Entregada'
+WHERE V.direccion_entrega LIKE '%Bogota%' AND V.estado = 'Entregada'
 ORDER BY V.fecha_venta DESC;
 
 -- "Factura" de una venta: se usa DV.precio_unitario (precio al momento de vender),
@@ -249,7 +246,7 @@ INNER JOIN detalle_venta AS DV
 ON V.id_venta = DV.id_venta
 INNER JOIN producto AS P
 ON DV.id_producto = P.id_producto
-WHERE V.id_venta = 6;
+WHERE V.id_venta = 1;
 
 -- Total de cada venta (reemplaza al "total del pedido" que SIGAP no almacena).
 SELECT V.id_venta, V.id_cliente,
@@ -260,6 +257,14 @@ ON V.id_venta = DV.id_venta
 GROUP BY V.id_venta, V.id_cliente
 ORDER BY total_venta DESC;
 
+-- Lo mismo con la vista v_venta_total, y con el estado de pago (v_venta_pago):
+-- total, lo pagado, el saldo y si esta 'Pagado', 'Parcial' o 'Pendiente'.
+SELECT V.id_venta, V.id_cliente, VP.total, VP.pagado, VP.saldo, VP.estado_pago
+FROM venta AS V
+INNER JOIN v_venta_pago AS VP
+ON V.id_venta = VP.id_venta
+ORDER BY VP.total DESC;
+
 -- ------------------------------------------------------------------------------------- --
 -- 2.2.2. LEFT JOIN. ------------------------------------------------------------------- --
 --        SELECT __ FROM __ LEFT JOIN __ ON __.__ = __.__ : ---------------------------- --
@@ -268,13 +273,13 @@ ORDER BY total_venta DESC;
 
 -- Todos los usuarios con rol Cliente, con sus ventas si las tienen.
 SELECT U.id_usuario, U.nombre, U.apellido, U.correo,
-V.id_venta, V.fecha_venta, V.id_estado_venta
+V.id_venta, V.fecha_venta, V.estado
 FROM usuario AS U
 INNER JOIN rol AS R
 ON U.id_rol = R.id_rol
 LEFT JOIN venta AS V
 ON U.id_usuario = V.id_cliente
-WHERE R.nombre_rol = 'Cliente';
+WHERE R.nombre = 'Cliente';
 
 -- Clientes que NO han comprado nunca.
 SELECT U.id_usuario, U.nombre, U.apellido, U.correo
@@ -283,7 +288,7 @@ INNER JOIN rol AS R
 ON U.id_rol = R.id_rol
 LEFT JOIN venta AS V
 ON U.id_usuario = V.id_cliente
-WHERE R.nombre_rol = 'Cliente' AND V.id_venta IS NULL;
+WHERE R.nombre = 'Cliente' AND V.id_venta IS NULL;
 
 -- Ventas sin vendedor asignado (id_vendedor admite NULL).
 SELECT V.id_venta, V.id_cliente, V.fecha_venta
@@ -292,9 +297,11 @@ LEFT JOIN usuario AS S
 ON V.id_vendedor = S.id_usuario
 WHERE S.id_usuario IS NULL;
 
--- Productos que nunca se han vendido.
-SELECT P.id_producto, P.nombre, P.precio, P.stock
+-- Productos que nunca se han vendido (el stock sale de la vista v_producto_stock).
+SELECT P.id_producto, P.nombre, P.precio, S.stock
 FROM producto AS P
+INNER JOIN v_producto_stock AS S
+ON P.id_producto = S.id_producto
 LEFT JOIN detalle_venta AS DV
 ON P.id_producto = DV.id_producto
 WHERE DV.id_detalle_venta IS NULL;
@@ -355,15 +362,15 @@ FROM usuario
 WHERE id_usuario IN
 (SELECT id_cliente FROM venta);
 
--- Tres niveles: productos vendidos en ventas con estado 'Entregada'.
+-- Tres niveles: productos vendidos en ventas con estado 'Entregada'
+-- (el estado es un ENUM de venta, no hace falta consultar un catalogo).
 SELECT nombre, precio
 FROM producto
 WHERE id_producto IN
 (SELECT id_producto FROM detalle_venta
  WHERE id_venta IN
  (SELECT id_venta FROM venta
-  WHERE id_estado_venta =
-  (SELECT id_estado_venta FROM estado_venta WHERE nombre = 'Entregada')));
+  WHERE estado = 'Entregada'));
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.3.2. Lista. ----------------------------------------------------------------------- --
@@ -375,7 +382,7 @@ WHERE id_producto IN
 SELECT id_usuario, nombre, apellido, id_rol
 FROM usuario
 WHERE id_rol IN
-(SELECT id_rol FROM rol WHERE nombre_rol IN ('Vendedor', 'Empleado'));
+(SELECT id_rol FROM rol WHERE nombre IN ('Vendedor', 'Empleado'));
 
 -- Productos mas caros que TODOS los de la categoria 1.
 SELECT nombre, precio, id_categoria
@@ -439,7 +446,7 @@ WHERE NOT EXISTS
 DELETE N FROM notificacion AS N
 INNER JOIN usuario AS U
 ON N.id_destinatario = U.id_usuario
-WHERE U.estado = 0;
+WHERE U.estado = 'Inactivo';
 
 -- Borrar productos eliminados (borrado logico) que nunca se vendieron.
 -- Puede fallar con Error 1451 si el producto esta en pedidos, movimientos, etc. (RESTRICT).

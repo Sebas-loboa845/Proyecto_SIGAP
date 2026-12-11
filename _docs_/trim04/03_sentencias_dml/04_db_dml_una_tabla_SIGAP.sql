@@ -8,7 +8,7 @@
 /* ------------------------------------------------------------------------------------- */
 /* 1. CONSULTAS DE ACCION [Inicio] : . INSERT INTO, UPDATE, DELETE                       */
 /* 1.1. Crear o Registrar : .......... INSERT INTO __ ( __ ) VALUES ( __ , __ )          */
-/* 1.1.1. Datos Correctos : .......... Ver Archivo '1_dml_insercion.sql'                 */
+/* 1.1.1. Datos Correctos : .......... Ver Archivo '03_db_dml_datos.sql'                 */
 /* 1.1.2. Datos Incorrectos : ........ INSERT INTO __ ( __ ) VALUES ( __ , __ )          */
 /* 1.2. Actualizar : ................. UPDATE __ SET __ = __ WHERE __ = __               */
 /* 1.3. Eliminar : ................... DELETE FROM __ WHERE __ = __                      */
@@ -56,10 +56,16 @@
 /* ************************************************************************************* */
 /*                                                                                       */
 /* NOTAS PARA USAR ESTE ARCHIVO                                                          */
-/* - Primero: USE db_sigap; y cargar los datos correctos (1_dml_insercion.sql).          */
+/* - Primero: USE db_sigap; y cargar los datos correctos (03_db_dml_datos.sql).          */
 /*   Sin datos, los SELECT devuelven vacio y los INSERT "incorrectos" no fallan.         */
-/* - Los valores numericos de llaves (id_rol = 2, id_estado_venta = 1, etc.) y los       */
-/*   correos de ejemplo son SUPUESTOS: ajustalos a los datos que tengas cargados.        */
+/* - Los valores numericos de llaves (id_rol = 2, id_venta = 1, etc.) y los correos de   */
+/*   ejemplo son SUPUESTOS: ajustalos a los datos que tengas cargados.                   */
+/* - Roles de la base v4: 1 Administrador, 2 Vendedor, 3 Empleado, 4 Cliente,            */
+/*   5 Proveedor.                                                                        */
+/* - Los estados, tipos y metodos de pago ya no son tablas de catalogo: son columnas     */
+/*   ENUM y se escriben como texto (estado = 'Pendiente', metodo = 'Efectivo').          */
+/* - El stock ya no es una columna de producto: se consulta en la vista                  */
+/*   v_producto_stock (suma de movimiento_inventario).                                   */
 /* - A diferencia de la guia original, los INSERT nombran las columnas, porque las       */
 /*   tablas de SIGAP tienen AUTO_INCREMENT y valores por defecto.                        */
 /* - Las contrasenas se guardan con SHA2(...,256) (64 caracteres, caben en VARCHAR(255)).*/
@@ -80,7 +86,7 @@ USE db_sigap;
 
 -- ------------------------------------------------------------------------------------- --
 -- 1.1.1. Datos Correctos -------------------------------------------------------------- --
---        Ver Archivo '1_dml_insercion.sql' : ------------------------------------------ --
+--        Ver Archivo '03_db_dml_datos.sql' : ------------------------------------------ --
 -- ------------------------------------------------------------------------------------- --
 
 -- ------------------------------------------------------------------------------------- --
@@ -95,7 +101,7 @@ VALUES (1, 2, 'Alejandra', 'Martinez', 'alejandra@gmail.com', SHA2('45678', 256)
 
 -- Indice unico repetido (Error 1062): uq_usuario_correo, el correo ya esta registrado.
 INSERT INTO usuario (id_rol, nombre, apellido, correo, contrasena, telefono)
-VALUES (2, 'Wilson', 'Cifuentes', 'wilson@gmail.com', SHA2('45678', 256), '3004445566');
+VALUES (2, 'Wilson', 'Cifuentes', 'maria.cliente@sigap.test', SHA2('45678', 256), '3004445566');
 
 -- Llave foranea inexistente (Error 1452): fk_usuario_rol, el rol 99 no existe.
 INSERT INTO usuario (id_rol, nombre, apellido, correo, contrasena, telefono)
@@ -106,16 +112,16 @@ INSERT INTO usuario (id_rol, nombre, apellido, correo, contrasena, telefono)
 VALUES (2, NULL, 'Roncancio', 'marina2@gmail.com', SHA2('45678', 256), '3007778899');
 
 -- Indice unico repetido (Error 1062): uq_rol_nombre.
-INSERT INTO rol (nombre_rol, descripcion)
+INSERT INTO rol (nombre, descripcion)
 VALUES ('Administrador', 'Rol duplicado');
 
 -- Llave foranea inexistente (Error 1452): fk_producto_categoria, la categoria 99 no existe.
-INSERT INTO producto (id_categoria, id_estado_producto, nombre, precio)
-VALUES (99, 1, 'Panela pastilla x 24', 3500.00);
+INSERT INTO producto (id_categoria, nombre, precio)
+VALUES (99, 'Panela pastilla x 24', 3500.00);
 
 -- Columna NOT NULL sin valor por defecto (Error 1364): falta precio.
-INSERT INTO producto (id_categoria, id_estado_producto, nombre)
-VALUES (1, 1, 'Panela redonda 500 g');
+INSERT INTO producto (id_categoria, nombre)
+VALUES (1, 'Panela redonda 500 g');
 
 -- Indice unico compuesto repetido (Error 1062): uq_detalle_venta (id_venta, id_producto).
 INSERT INTO detalle_venta (id_venta, id_producto, cantidad, precio_unitario)
@@ -125,16 +131,26 @@ VALUES (1, 1, 2, 3500.00);
 INSERT INTO puntuacion (id_venta, valor_estrellas, comentario)
 VALUES (2, 300, 'Excelente');
 
--- Llave foranea inexistente (Error 1452): fk_pago_metodo, el metodo de pago 99 no existe.
-INSERT INTO pago (id_venta, id_metodo_pago, id_estado_pago, monto)
-VALUES (1, 99, 1, 10000.00);
+-- Restriccion CHECK (Error 3819 en MySQL, 4025 en MariaDB): ck_puntuacion_valor,
+-- las estrellas deben estar entre 1 y 5.
+INSERT INTO puntuacion (id_venta, valor_estrellas, comentario)
+VALUES (2, 9, 'Excelente');
+
+-- Valor fuera del ENUM (Error 1265): metodo solo admite 'Efectivo','Transferencia','Tarjeta'.
+INSERT INTO pago (id_venta, id_usuario, metodo, monto)
+VALUES (1, 2, 'Cheque', 10000.00);
+
+-- Restriccion CHECK (Error 3819 en MySQL, 4025 en MariaDB): ck_mov_signo,
+-- una salida por venta debe tener cantidad negativa.
+INSERT INTO movimiento_inventario (id_producto, id_usuario, tipo, cantidad)
+VALUES (1, 1, 'Salida por venta', 5);
 
 -- ------------------------------------------------------------------------------------- --
 -- 1.2. Actualizar. -------------------------------------------------------------------- --
 --      UPDATE __ SET __ = __ WHERE __ = __ : ------------------------------------------ --
 -- ------------------------------------------------------------------------------------- --
 UPDATE rol SET
-nombre_rol = 'Cliente'
+descripcion = 'Apoya el empaquetado y la recepcion de pedidos'
 WHERE id_rol = 3;
 
 -- Cambiar una llave primaria: las tablas hijas se actualizan solas (ON UPDATE CASCADE).
@@ -146,9 +162,18 @@ UPDATE producto SET
 precio = ROUND(precio * 1.05, 2)
 WHERE id_categoria = 2;
 
+-- Cambiar un estado (columna ENUM): el valor debe ser uno de los permitidos.
+UPDATE venta SET
+estado = 'Enviada'
+WHERE id_venta = 2;
+
+UPDATE ticket SET
+estado = 'Resuelto'
+WHERE id_ticket = 1;
+
 -- Borrado logico: SIGAP usa eliminado_en en lugar de borrar la fila.
 UPDATE usuario SET
-estado = 0,
+estado = 'Inactivo',
 eliminado_en = NOW()
 WHERE id_usuario = 10;
 
@@ -160,8 +185,9 @@ WHERE id_usuario = 10;
 DELETE FROM usuario
 WHERE id_usuario = 10;
 
-DELETE FROM codigo_recuperacion
-WHERE usado = 1;
+-- Sesiones ya cerradas (fecha_cierre con valor).
+DELETE FROM sesion
+WHERE fecha_cierre IS NOT NULL;
 
 DELETE FROM bitacora
 WHERE fecha < '2026-01-01 00:00:00';
@@ -177,38 +203,33 @@ WHERE fecha < '2026-01-01 00:00:00';
 -- ------------------------------------------------------------------------------------- --
 SELECT * FROM rol;
 SELECT * FROM usuario;
-SELECT * FROM direccion_usuario;
-SELECT * FROM codigo_recuperacion;
+SELECT * FROM sesion;
 SELECT * FROM bitacora;
 SELECT * FROM categoria;
-SELECT * FROM estado_producto;
 SELECT * FROM producto;
-SELECT * FROM reemplazo_producto;
-SELECT * FROM tipo_movimiento;
-SELECT * FROM estado_venta;
+SELECT * FROM movimiento_inventario;
 SELECT * FROM grupo_venta;
 SELECT * FROM venta;
 SELECT * FROM detalle_venta;
-SELECT * FROM metodo_pago;
-SELECT * FROM estado_pago;
 SELECT * FROM pago;
-SELECT * FROM estado_disposicion;
 SELECT * FROM producto_rechazado;
-SELECT * FROM estado_pedido;
+SELECT * FROM puntuacion;
+SELECT * FROM publicidad;
 SELECT * FROM pedido;
 SELECT * FROM detalle_pedido;
 SELECT * FROM fase_pedido;
-SELECT * FROM estado_empaquetado;
-SELECT * FROM empaquetado;
-SELECT * FROM fase_empaquetado;
-SELECT * FROM movimiento_inventario;
-SELECT * FROM tipo_ticket;
-SELECT * FROM estado_ticket;
 SELECT * FROM ticket;
 SELECT * FROM respuesta_ticket;
-SELECT * FROM puntuacion;
-SELECT * FROM tipo_notificacion;
 SELECT * FROM notificacion;
+
+-- Vistas (datos calculados que no se guardan en tablas):
+SELECT * FROM v_venta_total;
+SELECT * FROM v_venta_pago;
+SELECT * FROM v_pedido_estado_actual;
+SELECT * FROM v_pedido_empaquetado;
+SELECT * FROM v_producto_stock;
+SELECT * FROM v_producto_stock_bajo;
+SELECT * FROM v_puntuacion_consolidada;
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.2. Especificas. ------------------------------------------------------------------- --
@@ -221,7 +242,7 @@ SELECT id_usuario, correo, id_rol FROM usuario;
 --      SELECT __ , __ FROM __ WHERE __ = __ : ----------------------------------------- --
 -- ------------------------------------------------------------------------------------- --
 SELECT id_rol, id_usuario, correo FROM usuario
-WHERE id_rol = 5;
+WHERE id_rol = 4;
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.4. Con Operadores Logicos. -------------------------------------------------------- --
@@ -233,21 +254,21 @@ WHERE id_rol = 5;
 --        SELECT __ , __ FROM __ WHERE __ = __ OR __ = __ : ---------------------------- --
 -- ------------------------------------------------------------------------------------- --
 SELECT id_rol, id_usuario, correo FROM usuario
-WHERE id_rol = 2 OR id_rol = 5;
+WHERE id_rol = 2 OR id_rol = 4;
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.4.2. Y [AND] . -------------------------------------------------------------------- --
 --        SELECT __ , __ FROM __ WHERE __ = __ AND __ = __ : --------------------------- --
 -- ------------------------------------------------------------------------------------- --
-SELECT id_venta, id_cliente, id_vendedor, id_estado_venta, direccion_entrega FROM venta
-WHERE id_estado_venta = 1 AND id_vendedor = 2;
+SELECT id_venta, id_cliente, id_vendedor, estado, direccion_entrega FROM venta
+WHERE estado = 'Pendiente' AND id_vendedor = 2;
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.4.3. NO [NOT] . ------------------------------------------------------------------- --
 --        SELECT __ , __ FROM __ WHERE __ NOT IN ( __ ) : ------------------------------ --
 -- ------------------------------------------------------------------------------------- --
-SELECT id_venta, id_cliente, id_estado_venta FROM venta
-WHERE id_estado_venta NOT IN (1);
+SELECT id_venta, id_cliente, estado FROM venta
+WHERE estado NOT IN ('Pendiente');
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.5. Con Operadores de Comparacion. ------------------------------------------------- --
@@ -297,7 +318,7 @@ SELECT * FROM producto WHERE nombre LIKE 'p%';
 
 SELECT * FROM producto WHERE nombre LIKE '_a%';
 
-SELECT id_usuario, nombre, correo FROM usuario WHERE correo LIKE '%@gmail.com';
+SELECT id_usuario, nombre, correo FROM usuario WHERE correo LIKE '%@sigap.test';
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.6.2. Entre [BETWEEN] . ------------------------------------------------------------ --
@@ -305,10 +326,10 @@ SELECT id_usuario, nombre, correo FROM usuario WHERE correo LIKE '%@gmail.com';
 --        fecha_registro es DATETIME: se escribe la hora para incluir todo el ultimo dia --
 -- ------------------------------------------------------------------------------------- --
 SELECT * FROM usuario
-WHERE fecha_registro BETWEEN '2026-10-01 00:00:00' AND '2026-10-31 23:59:59';
+WHERE fecha_registro BETWEEN '2026-01-01 00:00:00' AND '2026-01-31 23:59:59';
 
 SELECT * FROM usuario
-WHERE fecha_registro >= '2026-10-01 00:00:00' AND fecha_registro <= '2026-10-31 23:59:59';
+WHERE fecha_registro >= '2026-01-01 00:00:00' AND fecha_registro <= '2026-01-31 23:59:59';
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.6.3. Lista [IN ( __ )] . ---------------------------------------------------------- --
@@ -418,12 +439,12 @@ GROUP BY id_venta;
 -- 2.8.5. Conteo [COUNT()] . ----------------------------------------------------------- --
 --        SELECT __ , COUNT( __ ) FROM __ GROUP BY __ : -------------------------------- --
 -- ------------------------------------------------------------------------------------- --
-SELECT id_estado_venta, COUNT(id_venta) FROM venta
-WHERE id_estado_venta = 1
-GROUP BY id_estado_venta;
+SELECT estado, COUNT(id_venta) FROM venta
+WHERE estado = 'Pendiente'
+GROUP BY estado;
 
-SELECT id_estado_venta, COUNT(id_venta) FROM venta
-GROUP BY id_estado_venta;
+SELECT estado, COUNT(id_venta) FROM venta
+GROUP BY estado;
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.9. Calculadas con Alias. ---------------------------------------------------------- --
@@ -451,43 +472,43 @@ FROM pago
 GROUP BY id_venta
 ORDER BY minimo_pago ASC;
 
-SELECT id_estado_venta, COUNT(id_venta) AS cant_ventas
+SELECT estado, COUNT(id_venta) AS cant_ventas
 FROM venta
-GROUP BY id_estado_venta
+GROUP BY estado
 ORDER BY cant_ventas DESC;
 
 -- ------------------------------------------------------------------------------------- --
 -- 2.10. Calculadas Condicionantes. ---------------------------------------------------- --
 --       SELECT __ , FUN( __ ) AS __ FROM __ GROUP BY __ HAVING __ = __ OR __ = __ : -- --
 -- ------------------------------------------------------------------------------------- --
-SELECT id_venta, id_estado_pago, SUM(monto) AS suma_pagos
+SELECT id_venta, estado, SUM(monto) AS suma_pagos
 FROM pago
-GROUP BY id_venta, id_estado_pago
-HAVING id_venta = 1 AND id_estado_pago = 2
+GROUP BY id_venta, estado
+HAVING id_venta = 1 AND estado = 'Pagado'
 ORDER BY suma_pagos ASC;
 
-SELECT id_venta, id_estado_pago, AVG(monto) AS promedio_pagos
+SELECT id_venta, estado, AVG(monto) AS promedio_pagos
 FROM pago
-GROUP BY id_venta, id_estado_pago
-HAVING id_venta = 1 AND id_estado_pago = 2
+GROUP BY id_venta, estado
+HAVING id_venta = 1 AND estado = 'Pagado'
 ORDER BY promedio_pagos ASC;
 
-SELECT id_venta, id_estado_pago, MAX(monto) AS maximo_pago
+SELECT id_venta, estado, MAX(monto) AS maximo_pago
 FROM pago
-GROUP BY id_venta, id_estado_pago
-HAVING id_venta = 1 AND id_estado_pago = 2
+GROUP BY id_venta, estado
+HAVING id_venta = 1 AND estado = 'Pagado'
 ORDER BY maximo_pago ASC;
 
-SELECT id_venta, id_estado_pago, MIN(monto) AS minimo_pago
+SELECT id_venta, estado, MIN(monto) AS minimo_pago
 FROM pago
-GROUP BY id_venta, id_estado_pago
-HAVING id_venta = 1 AND id_estado_pago = 2
+GROUP BY id_venta, estado
+HAVING id_venta = 1 AND estado = 'Pagado'
 ORDER BY minimo_pago ASC;
 
-SELECT id_estado_venta, COUNT(id_venta) AS cant_ventas
+SELECT estado, COUNT(id_venta) AS cant_ventas
 FROM venta
-GROUP BY id_estado_venta
-HAVING id_estado_venta = 1 OR id_estado_venta = 2
+GROUP BY estado
+HAVING estado = 'Pendiente' OR estado = 'En proceso'
 ORDER BY cant_ventas DESC;
 
 -- ------------------------------------------------------------------------------------- --
@@ -560,12 +581,17 @@ VALUES (2, 'Pepito', 'Perez', 'pepito@gmail.com', SHA2('12345', 256), '300123456
 INSERT INTO bitacora (id_usuario, accion, entidad, id_registro, detalle, fecha)
 VALUES (1, 'INSERT', 'usuario', LAST_INSERT_ID(), 'Registro de usuario nuevo', NOW());
 
-INSERT INTO producto (id_categoria, id_estado_producto, nombre, descripcion, precio, stock, stock_minimo)
-VALUES (1, 1, 'Panela cuadrada x 12', 'Panela en bloque, caja de 12 unidades', 12000.00, 50, 10);
+-- El producto ya no guarda stock: la existencia inicial se registra como movimiento.
+INSERT INTO producto (id_categoria, nombre, descripcion, precio, stock_minimo)
+VALUES (1, 'Panela cuadrada x 12', 'Panela en bloque, caja de 12 unidades', 12000.00, 10);
+
+-- LAST_INSERT_ID() devuelve el id_producto recien creado (cantidad inicial: 50).
+INSERT INTO movimiento_inventario (id_producto, id_usuario, tipo, cantidad, observacion)
+VALUES (LAST_INSERT_ID(), 1, 'Ajuste manual', 50, 'Inventario inicial');
 
 -- El monto se calcula en el mismo INSERT: valor base + IVA del 19 %.
-INSERT INTO pago (id_venta, id_metodo_pago, id_estado_pago, monto, referencia, fecha_pago)
-VALUES (1, 1, 1, ROUND(10000.00 * 1.19, 2), 'REF-0001', NOW());
+INSERT INTO pago (id_venta, id_usuario, metodo, estado, monto, referencia, fecha)
+VALUES (1, 2, 'Efectivo', 'Pendiente', ROUND(10000.00 * 1.19, 2), 'REF-0001', NOW());
 
 
 /* ************************************************************************************* */
