@@ -1,14 +1,24 @@
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 
 function Sidebar() {
+  const { user } = useAuth()
+
   const menuItems = [
     { name: 'Dashboard', path: '/dashboard', icon: '🏠' },
     { name: 'Productos', path: '/productos', icon: '📦' },
     { name: 'Pedidos', path: '/pedidos', icon: '🚚' },
     { name: 'Inventario', path: '/inventario', icon: '📋' },
     { name: 'Proveedores', path: '/proveedores', icon: '🏭' },
-    { name: 'Usuarios', path: '/usuarios', icon: '👥' },
   ]
+
+  if (user?.role === 'admin') {
+    menuItems.push({
+      name: 'Usuarios',
+      path: '/usuarios',
+      icon: '👥',
+    })
+  }
 
   return (
     <aside className="sidebar">

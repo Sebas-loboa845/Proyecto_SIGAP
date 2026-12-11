@@ -1,0 +1,112 @@
+/* src/styles/Dashboard.css */
+.estadisticas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.estadistica {
+  background: #ffffff;
+  border: 1px solid #e1e5e8;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.estadistica > span {
+  font-size: 30px;
+}
+
+.estadistica small {
+  display: block;
+  color: #90a4ae;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.estadistica strong {
+  font-size: 25px;
+  color: #4e342e;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.panel {
+  background: #ffffff;
+  border: 1px solid #e1e5e8;
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.panel-titulo {
+  border-bottom: 1px solid #eceff1;
+  padding-bottom: 15px;
+  margin-bottom: 15px;
+}
+
+.panel-titulo h3 {
+  font-size: 16px;
+  color: #37474f;
+}
+
+.accesos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.accesos a {
+  border: 1px solid #eceff1;
+  border-radius: 8px;
+  padding: 16px;
+  font-size: 13px;
+  color: #455a64;
+  transition: 0.2s;
+}
+
+.accesos a:hover {
+  border-color: #8d6e63;
+  background: #fafafa;
+}
+
+.accesos span {
+  display: block;
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.actividad p {
+  padding: 12px 0;
+  border-bottom: 1px solid #eceff1;
+  font-size: 13px;
+  color: #546e7a;
+}
+
+.actividad p:last-child {
+  border-bottom: none;
+}
+
+@media (max-width: 1000px) {
+  .estadisticas {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 750px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 500px) {
+  .estadisticas {
+    grid-template-columns: 1fr;
+  }
+}

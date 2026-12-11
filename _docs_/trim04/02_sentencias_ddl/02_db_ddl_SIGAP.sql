@@ -1,6 +1,6 @@
 -- ====================================================================================
 --  DDL - DATA DEFINITION LANGUAGE - LENGUAJE DE DEFINICION DE DATOS
---  Base de datos: db_sigap (MySQL / MariaDB - XAMPP)
+--  Base de datos: db_sigap v4 - 20 tablas y 7 vistas (MySQL / MariaDB - XAMPP)
 -- ====================================================================================
 --
 --  01. MOSTRAR LAS BASES DE DATOS ............ SHOW DATABASES ;
@@ -35,7 +35,7 @@
 --  ADVERTENCIA: este archivo es una GUIA de comandos, no un script para ejecutar
 --  de corrido. Los comandos 04, 15, 16 y 17 borran informacion. Ejecutalos uno a uno.
 --  Los ejemplos estan pensados para correr en orden SOBRE una base db_sigap ya
---  creada con 01_db_SIGAP_v2.sql (cada comando "deshace" lo que otro anterior hizo).
+--  creada con 01_db_SIGAP_v4.sql (cada comando "deshace" lo que otro anterior hizo).
 -- ====================================================================================
 --
 --  BIBLIOGRAFIA
@@ -76,12 +76,13 @@ USE db_sigap;
 DROP DATABASE db_sigap;
 
 
--- (Despues del comando 04 hay que volver a ejecutar 02 y 03 y cargar 01_db_SIGAP_v2.sql)
+-- (Despues del comando 04 hay que volver a ejecutar 02 y 03 y cargar 01_db_SIGAP_v4.sql)
 
 
 -- ------------------------------------------------------------------------------------
 -- 05. Mostrar tablas.
 --     SHOW TABLES :
+--     Muestra las 20 tablas y las 7 vistas (v_venta_total, v_venta_pago, etc.).
 -- ------------------------------------------------------------------------------------
 SHOW TABLES;
 
@@ -147,7 +148,7 @@ SHOW CREATE TABLE detalle_venta;
 -- ------------------------------------------------------------------------------------
 -- 13. Eliminar restriccion.
 --     Llaves foraneas : ALTER TABLE __ DROP FOREIGN KEY __ :
---     Restricciones CHECK (creadas en el comando 24) :
+--     Restricciones CHECK :
 --                       ALTER TABLE __ DROP CONSTRAINT __ :
 --     Nota: el indice que MySQL crea para una FK NO se borra con ella; se borra
 --     despues con el comando 14.
@@ -156,10 +157,11 @@ ALTER TABLE usuario DROP FOREIGN KEY fk_usuario_rol;
 ALTER TABLE venta DROP FOREIGN KEY fk_venta_grupo;
 ALTER TABLE bitacora DROP FOREIGN KEY fk_bitacora_usuario;
 
--- Solo funcionan si ya se ejecuto el comando 24 (parte de CHECK):
-ALTER TABLE producto DROP CONSTRAINT chk_producto_precio;
-ALTER TABLE detalle_venta DROP CONSTRAINT chk_detalle_venta_cantidad;
-ALTER TABLE puntuacion DROP CONSTRAINT chk_puntuacion_estrellas;
+-- Los CHECK ya vienen creados en la base v4 (01_db_SIGAP_v4.sql); aqui se borran
+-- y el comando 24 los vuelve a crear:
+ALTER TABLE producto DROP CONSTRAINT ck_producto_precio;
+ALTER TABLE detalle_venta DROP CONSTRAINT ck_dv_cantidad;
+ALTER TABLE puntuacion DROP CONSTRAINT ck_puntuacion_valor;
 
 
 -- ------------------------------------------------------------------------------------
@@ -263,7 +265,7 @@ CREATE UNIQUE INDEX uq_producto_nombre ON producto (nombre);
 -- 24. Crear restriccion.
 --     ALTER TABLE __ ADD CONSTRAINT __ FOREIGN KEY ( __ ) REFERENCES __ ( __ )
 --     ON DELETE __ ON UPDATE __ :
---     Se usan las mismas reglas ON DELETE / ON UPDATE de 01_db_SIGAP_v2.sql.
+--     Se usan las mismas reglas ON DELETE / ON UPDATE de 01_db_SIGAP_v4.sql.
 -- ------------------------------------------------------------------------------------
 ALTER TABLE bitacora ADD
 CONSTRAINT fk_bitacora_usuario
@@ -286,16 +288,17 @@ CONSTRAINT fk_venta_grupo
   ON DELETE SET NULL
   ON UPDATE CASCADE;
 
--- Restricciones CHECK (la base original no las tiene; son un ejemplo de uso).
+-- Restricciones CHECK (la base v4 ya las trae con estos mismos nombres; aqui se
+-- vuelven a crear despues de borrarlas en el comando 13).
 -- Requieren MySQL 8.0.16+ o MariaDB 10.2.1+.
 ALTER TABLE producto ADD
-CONSTRAINT chk_producto_precio
+CONSTRAINT ck_producto_precio
   CHECK (precio >= 0);
 
 ALTER TABLE detalle_venta ADD
-CONSTRAINT chk_detalle_venta_cantidad
+CONSTRAINT ck_dv_cantidad
   CHECK (cantidad > 0);
 
 ALTER TABLE puntuacion ADD
-CONSTRAINT chk_puntuacion_estrellas
+CONSTRAINT ck_puntuacion_valor
   CHECK (valor_estrellas BETWEEN 1 AND 5);
