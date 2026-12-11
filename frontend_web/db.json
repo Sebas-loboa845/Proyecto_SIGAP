@@ -71,8 +71,9 @@
       "cantidad": 10,
       "precioUnitario": 62000,
       "total": 620000,
-      "estado": "Pagada",
-      "fecha": "2026-12-10"
+      "estado": "Completada",
+      "fecha": "2026-12-10",
+      "pago": "Pagado"
     }
   ],
   "pqrs": [
@@ -115,7 +116,17 @@
       "telefono": "3157891234",
       "rol": "Proveedor",
       "estado": "Activo"
+    },
+    {
+      "nombre": "Carlos",
+      "apellido": "Rodriguez Zapata",
+      "correo": "calos345@gmi.com",
+      "telefono": "37773992",
+      "direccion": "calle 66 f # 355",
+      "rol": "Cliente",
+      "estado": "Activo",
+      "fechaRegistro": "2026-12-11",
+      "id": "Vw9sRF4CN8s"
     }
-  ],
-  "$schema": "./node_modules/json-server/schema.json"
+  ]
 }

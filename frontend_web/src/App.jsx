@@ -1,11 +1,21 @@
 // src/App.jsx
 import { useEffect, useState } from "react";
-import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import Usuarios from "./views/modules/Usuarios";
 import Productos from "./views/modules/Productos";
 import Pedidos from "./views/modules/Pedidos";
 import Ventas from "./views/modules/Ventas";
 import PQRS from "./views/modules/PQRS";
+import Register from "./views/auth/RegisterView";
+import RecuperarContrasena from "./views/auth/Recuperarcontrasena";
 import {
   pedidosService,
   pqrsService,
@@ -19,7 +29,7 @@ const MODULOS_NAV = [
   { to: "/productos", label: "📦 Productos" },
   { to: "/pedidos", label: "🚚 Pedidos" },
   { to: "/ventas", label: "🧾 Ventas" },
-  { to: "/pqrs", label: "📩 PQRS" },
+  { to: "/pqrs", label: "💬 PQR" },
 ];
 
 function DashboardResumen() {
@@ -86,7 +96,7 @@ function DashboardResumen() {
         </div>
 
         <div className="estadistica">
-          <span>🧾</span>
+          <span>🛒</span>
           <div>
             <small>Ventas</small>
             <strong>{stats.ventas}</strong>
@@ -110,10 +120,10 @@ function DashboardResumen() {
           <div className="accesos">
             <Link to="/productos">
               <span>📦</span>
-              Gestionar producto
+              Registrar producto
             </Link>
             <Link to="/ventas">
-              <span>🧾</span>
+              <span>🛒</span>
               Registrar venta
             </Link>
             <Link to="/pedidos">
@@ -121,8 +131,8 @@ function DashboardResumen() {
               Registrar pedido
             </Link>
             <Link to="/pqrs">
-              <span>📩</span>
-              Gestionar PQRS ({stats.pqrs})
+              <span>💬</span>
+              Registrar PQR ({stats.pqrs})
             </Link>
           </div>
         </div>
@@ -132,10 +142,10 @@ function DashboardResumen() {
             <h3>Actividad reciente</h3>
           </div>
           <div className="actividad">
-            <p>📦 Catálogo de panela sincronizado ({stats.productos} registros)</p>
-            <p>🧾 Ventas activas registradas ({stats.ventas} operaciones)</p>
-            <p>🚚 Seguimiento de pedidos y empaquetado ({stats.pedidos} órdenes)</p>
-            <p>📩 Tickets PQRS en control ({stats.pqrs} radicados)</p>
+            <p>📦 Producto actualizado ({stats.productos} en catálogo)</p>
+            <p>🛒 Nueva venta registrada ({stats.ventas} operaciones)</p>
+            <p>🚚 Pedido actualizado ({stats.pedidos} pedidos activos)</p>
+            <p>💬 Solicitudes PQR ({stats.pqrs} radicados)</p>
           </div>
         </div>
       </div>
@@ -143,8 +153,52 @@ function DashboardResumen() {
   );
 }
 
+function InicioPublico() {
+  return (
+    <div className="pantalla">
+      <header className="app-header">
+        <div className="header-marca">
+          <div className="header-marca-badge">S</div>
+          <div>
+            <strong>SIGAP</strong>
+            <span>Sistema de Información y Gestión · Panela Buenos Aires</span>
+          </div>
+        </div>
+
+        <div className="header-derecha">
+          <Link to="/register" className="btn btn-secundario">
+            Registrarse
+          </Link>
+          <Link to="/login" className="btn btn-principal">
+            Iniciar sesión
+          </Link>
+        </div>
+      </header>
+
+      <div style={{ maxWidth: "1050px", margin: "50px auto", padding: "0 20px" }}>
+        <div className="mod-card" style={{ padding: "36px", textAlign: "center" }}>
+          <span className="estado pendiente" style={{ marginBottom: "14px" }}>
+            Panela Buenos Aires
+          </span>
+          <h2 style={{ color: "#3e2723", fontSize: "32px", marginBottom: "12px" }}>
+            Gestión integral de producción, pedidos y ventas de panela
+          </h2>
+          <p style={{ color: "#607d8b", maxWidth: "640px", margin: "0 auto 24px", lineHeight: 1.6 }}>
+            Administra usuarios, presentaciones de panela, pedidos con proveedores y
+            outsourcer, ventas y atención de PQR desde una sola plataforma.
+          </p>
+          <Link to="/login" className="btn btn-principal">
+            Ingresar al sistema
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LoginVista({ onLogin }) {
-  const [correo, setCorreo] = useState("daniel@panelabuenosaires.local");
+  const location = useLocation();
+  const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
 
   const handleSubmit = (e) => {
@@ -158,8 +212,14 @@ function LoginVista({ onLogin }) {
         <div className="login-logo">
           <div className="logo-icon">S</div>
           <h1>SIGAP</h1>
-          <p>Inicio de sesión — Panela Buenos Aires</p>
+          <p>Inicio de sesión</p>
         </div>
+
+        {location.state?.registrado && (
+          <div className="auth-msg">
+            Cuenta registrada correctamente. Ya puedes iniciar sesión.
+          </div>
+        )}
 
         <form className="formulario" onSubmit={handleSubmit}>
           <label htmlFor="login-correo">Correo electrónico</label>
@@ -179,22 +239,55 @@ function LoginVista({ onLogin }) {
             placeholder="Ingrese su contraseña"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            required
           />
+
+          <div className="auth-actions">
+            <Link to="/recuperar-contrasena" className="link">
+              ¿Olvidó su contraseña?
+            </Link>
+          </div>
 
           <button type="submit" className="btn btn-principal btn-completo">
             Ingresar
           </button>
         </form>
+
+        <div className="registro">
+          ¿No tiene una cuenta? <Link to="/register">Registrarse</Link>
+        </div>
+
+        <Link to="/inicio" className="volver">
+          ← Volver al inicio
+        </Link>
       </div>
     </div>
   );
 }
 
 export default function App() {
+  const navigate = useNavigate();
   const [sesionActiva, setSesionActiva] = useState(true);
 
+  const cerrarSesion = () => {
+    setSesionActiva(false);
+    navigate("/login", { replace: true });
+  };
+
+  const iniciarSesion = () => {
+    setSesionActiva(true);
+    navigate("/dashboard", { replace: true });
+  };
+
   if (!sesionActiva) {
-    return <LoginVista onLogin={() => setSesionActiva(true)} />;
+    return (
+      <Routes>
+        <Route path="/inicio" element={<InicioPublico />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/recuperar-contrasena" element={<RecuperarContrasena />} />
+        <Route path="*" element={<LoginVista onLogin={iniciarSesion} />} />
+      </Routes>
+    );
   }
 
   return (
@@ -204,7 +297,7 @@ export default function App() {
           <div className="header-marca-badge">S</div>
           <div>
             <strong>SIGAP</strong>
-            <span>Panel administrativo — Panela Buenos Aires</span>
+            <span>Panel administrativo</span>
           </div>
         </div>
 
@@ -220,7 +313,7 @@ export default function App() {
           <button
             type="button"
             className="cerrar-sesion"
-            onClick={() => setSesionActiva(false)}
+            onClick={cerrarSesion}
           >
             Cerrar sesión
           </button>
@@ -262,6 +355,8 @@ export default function App() {
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/ventas" element={<Ventas />} />
             <Route path="/pqrs" element={<PQRS />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/recuperar-contrasena" element={<RecuperarContrasena />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </main>

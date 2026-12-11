@@ -8,8 +8,7 @@ const ROLES_SIGAP = [
   "Administrador",
   "Vendedor",
   "Empleado",
-  "Proveedor",
-  "Cliente",
+  "Proveedor"
 ];
 
 const ESTADOS_USUARIO = ["Activo", "Inactivo", "Bloqueado"];

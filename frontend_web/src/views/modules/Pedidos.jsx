@@ -13,29 +13,34 @@ const FASES_PEDIDO = [
   "Cancelado",
 ];
 
-const ESTADOS_EMPAQUETADO = [
-  "En empaquetado",
-  "Empaquetado",
-  "Listo para entrega",
-];
+const PORCENTAJE_POR_FASE = {
+  Solicitado: 20,
+  "En preparacion": 50,
+  Despachado: 70,
+  "En camino": 85,
+  Llegada: 100,
+  Cancelado: 0,
+};
+
+const FORM_VACIO = {
+  productoId: "",
+  cantidad: 100,
+  proveedor: "",
+  empleadoOutsourcer: "",
+  fechaEstimadaEntrega: "",
+  faseActual: "En preparacion",
+  observaciones: "",
+};
 
 export default function Pedidos() {
   const [pedidos, setPedidos] = useState([]);
   const [productos, setProductos] = useState([]);
   const [filtroFase, setFiltroFase] = useState("Todos");
-  const [mostrarForm, setMostrarForm] = useState(false);
+  const [modoVista, setModoVista] = useState("lista"); // "lista" | "crear" | "editar" | "eliminar"
+  const [pedidoActivo, setPedidoActivo] = useState(null);
+  const [form, setForm] = useState(FORM_VACIO);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-
-  const [form, setForm] = useState({
-    proveedor: "",
-    empleadoOutsourcer: "",
-    productoId: "",
-    cantidad: 10,
-    fechaEstimadaEntrega: "",
-    faseActual: "Solicitado",
-    estadoEmpaquetado: "En empaquetado",
-  });
 
   useEffect(() => {
     let activa = true;
@@ -56,18 +61,14 @@ export default function Pedidos() {
         setProductos(prods);
 
         if (prods.length > 0) {
-          setForm((prev) =>
-            prev.productoId ? prev : { ...prev, productoId: String(prods[0].id) }
-          );
+          setForm((prev) => ({ ...prev, productoId: String(prods[0].id) }));
         }
       } catch {
         if (activa) {
           setError("No se pudo conectar con json-server en /pedidos o /productos.");
         }
       } finally {
-        if (activa) {
-          setCargando(false);
-        }
+        if (activa) setCargando(false);
       }
     }
 
@@ -77,91 +78,297 @@ export default function Pedidos() {
     };
   }, []);
 
-  const crearPedido = async (e) => {
+  const abrirCrear = () => {
+    setPedidoActivo(null);
+    setForm({
+      ...FORM_VACIO,
+      productoId: productos[0] ? String(productos[0].id) : "",
+    });
+    setModoVista("crear");
+  };
+
+  const abrirEditar = (ped) => {
+    setPedidoActivo(ped);
+    setForm({
+      productoId: ped.productoId ? String(ped.productoId) : productos[0] ? String(productos[0].id) : "",
+      cantidad: ped.cantidad || 1,
+      proveedor: ped.proveedor || "",
+      empleadoOutsourcer: ped.empleadoOutsourcer || "",
+      fechaEstimadaEntrega: ped.fechaEstimadaEntrega || "",
+      faseActual: ped.faseActual || "En preparacion",
+      observaciones: ped.observaciones || "Pedido de panela para abastecimiento de inventario.",
+    });
+    setModoVista("editar");
+  };
+
+  const abrirEliminar = (ped) => {
+    setPedidoActivo(ped);
+    setModoVista("eliminar");
+  };
+
+  const guardarPedido = async (e) => {
     e.preventDefault();
     setError("");
-    const prodSeleccionado = productos.find(
-      (p) => String(p.id) === String(form.productoId)
-    );
+    const prod = productos.find((p) => String(p.id) === String(form.productoId));
     const cantidad = Math.max(1, Number(form.cantidad) || 1);
-    const precioUnit = prodSeleccionado ? Number(prodSeleccionado.precio) || 0 : 0;
+    const precioUnit = prod ? Number(prod.precio) || 0 : 0;
 
     const payload = {
-      proveedor: sanitizeText(form.proveedor),
-      empleadoOutsourcer: sanitizeText(form.empleadoOutsourcer) || "Por asignar",
-      productoId: prodSeleccionado ? prodSeleccionado.id : form.productoId,
-      productoNombre: prodSeleccionado ? prodSeleccionado.nombre : "Presentación panela",
+      codigo:
+        pedidoActivo?.codigo ||
+        `PED-${String(pedidos.length + 1).padStart(3, "0")}`,
+      productoId: prod ? prod.id : form.productoId,
+      productoNombre: prod ? prod.nombre : pedidoActivo?.productoNombre || "Panela",
       cantidad,
       total: cantidad * precioUnit,
+      proveedor: sanitizeText(form.proveedor),
+      empleadoOutsourcer: sanitizeText(form.empleadoOutsourcer) || "Por asignar",
       fechaEstimadaEntrega: form.fechaEstimadaEntrega || "Por definir",
       faseActual: form.faseActual,
-      estadoEmpaquetado: form.estadoEmpaquetado,
-      fecha: new Date().toISOString().slice(0, 10),
+      estadoEmpaquetado:
+        form.faseActual === "Llegada" ? "Listo para entrega" : "En empaquetado",
+      observaciones: sanitizeText(form.observaciones),
+      fecha: pedidoActivo?.fecha || new Date().toISOString().slice(0, 10),
     };
 
     try {
-      const creado = await pedidosService.create(payload);
-      setPedidos((prev) => [...prev, creado]);
-      setForm({
-        proveedor: "",
-        empleadoOutsourcer: "",
-        productoId: productos[0] ? String(productos[0].id) : "",
-        cantidad: 10,
-        fechaEstimadaEntrega: "",
-        faseActual: "Solicitado",
-        estadoEmpaquetado: "En empaquetado",
-      });
-      setMostrarForm(false);
+      if (modoVista === "editar" && pedidoActivo) {
+        const actualizado = await pedidosService.update(pedidoActivo.id, payload);
+        setPedidos((prev) =>
+          prev.map((p) => (p.id === pedidoActivo.id ? actualizado : p))
+        );
+      } else {
+        const creado = await pedidosService.create(payload);
+        setPedidos((prev) => [...prev, creado]);
+      }
+      setModoVista("lista");
+      setPedidoActivo(null);
     } catch {
-      setError("Error al registrar el pedido a proveedor en json-server.");
+      setError("Error al guardar el pedido en json-server.");
     }
   };
 
-  const actualizarCampoPedido = async (pedido, cambios) => {
+  const confirmarEliminacion = async () => {
+    if (!pedidoActivo) return;
     try {
-      const actualizado = await pedidosService.update(pedido.id, cambios);
-      setPedidos((prev) =>
-        prev.map((p) => (p.id === pedido.id ? actualizado : p))
-      );
-    } catch {
-      setError("Error al actualizar el seguimiento del pedido.");
-    }
-  };
-
-  const eliminarPedido = async (id) => {
-    if (!window.confirm(`¿Eliminar el pedido #${id}?`)) return;
-    try {
-      await pedidosService.remove(id);
-      setPedidos((prev) => prev.filter((p) => p.id !== id));
+      await pedidosService.remove(pedidoActivo.id);
+      setPedidos((prev) => prev.filter((p) => p.id !== pedidoActivo.id));
+      setModoVista("lista");
+      setPedidoActivo(null);
     } catch {
       setError("Error al eliminar el pedido.");
     }
   };
 
+  if (modoVista === "crear" || modoVista === "editar") {
+    return (
+      <div className="form-contenedor grande">
+        <div className="titulo-pantalla">
+          <div className="icono">{modoVista === "editar" ? "✏️" : "🚚"}</div>
+          <div>
+            <h2>{modoVista === "editar" ? "Actualizar pedido" : "Registrar pedido"}</h2>
+            <p>
+              {modoVista === "editar"
+                ? "Modificar la información de un pedido existente"
+                : "Solicitar reabastecimiento de panela a proveedor"}
+            </p>
+          </div>
+        </div>
+
+        <form className="formulario" onSubmit={guardarPedido}>
+          <div className="formulario-grid">
+            <div>
+              <label>Producto</label>
+              <select
+                value={form.productoId}
+                onChange={(e) => setForm({ ...form, productoId: e.target.value })}
+              >
+                {productos.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label>Cantidad</label>
+              <input
+                type="number"
+                min="1"
+                required
+                value={form.cantidad}
+                onChange={(e) => setForm({ ...form, cantidad: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label>Proveedor</label>
+              <input
+                type="text"
+                placeholder="Proveedor principal"
+                required
+                value={form.proveedor}
+                onChange={(e) => setForm({ ...form, proveedor: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label>Fecha estimada</label>
+              <input
+                type="date"
+                value={form.fechaEstimadaEntrega}
+                onChange={(e) =>
+                  setForm({ ...form, fechaEstimadaEntrega: e.target.value })
+                }
+              />
+            </div>
+
+            <div>
+              <label>Fase del pedido</label>
+              <select
+                value={form.faseActual}
+                onChange={(e) => setForm({ ...form, faseActual: e.target.value })}
+              >
+                {FASES_PEDIDO.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label>Outsourcer / Empaquetado</label>
+              <input
+                type="text"
+                placeholder="Responsable de empaquetado"
+                value={form.empleadoOutsourcer}
+                onChange={(e) =>
+                  setForm({ ...form, empleadoOutsourcer: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="campo-completo">
+              <label>Observaciones</label>
+              <textarea
+                placeholder="Pedido de panela para abastecimiento de inventario."
+                value={form.observaciones}
+                onChange={(e) =>
+                  setForm({ ...form, observaciones: e.target.value })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="acciones">
+            <button
+              type="button"
+              className="btn btn-secundario"
+              onClick={() => setModoVista("lista")}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-principal">
+              {modoVista === "editar" ? "Guardar cambios" : "Registrar pedido"}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  if (modoVista === "eliminar" && pedidoActivo) {
+    return (
+      <div className="form-contenedor grande">
+        <div className="titulo-pantalla">
+          <div className="icono">🗑️</div>
+          <div>
+            <h2>Eliminar pedido</h2>
+            <p>Eliminar un pedido existente del sistema</p>
+          </div>
+        </div>
+
+        <div className="formulario">
+          <div className="formulario-grid">
+            <div>
+              <label>Producto</label>
+              <input type="text" value={pedidoActivo.productoNombre || ""} readOnly />
+            </div>
+
+            <div>
+              <label>Cantidad</label>
+              <input type="text" value={pedidoActivo.cantidad || ""} readOnly />
+            </div>
+
+            <div>
+              <label>Proveedor</label>
+              <input type="text" value={pedidoActivo.proveedor || ""} readOnly />
+            </div>
+
+            <div>
+              <label>Fecha estimada</label>
+              <input
+                type="text"
+                value={pedidoActivo.fechaEstimadaEntrega || "Por definir"}
+                readOnly
+              />
+            </div>
+
+            <div className="campo-completo">
+              <label>Observaciones</label>
+              <textarea
+                value={
+                  pedidoActivo.observaciones ||
+                  "Pedido de panela para abastecimiento de inventario."
+                }
+                readOnly
+              />
+            </div>
+          </div>
+
+          <div className="acciones">
+            <button
+              type="button"
+              className="btn btn-secundario"
+              onClick={() => setModoVista("lista")}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn btn-principal"
+              onClick={confirmarEliminacion}
+            >
+              Confirmar eliminación
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const filtrados =
     filtroFase === "Todos"
       ? pedidos
-      : pedidos.filter((p) => (p.faseActual || p.estado) === filtroFase);
+      : pedidos.filter((p) => (p.faseActual || "Solicitado") === filtroFase);
 
   return (
     <div className="mod-container">
-      <div className="mod-top">
+      <div className="titulo-seccion">
         <div>
-          <h2>Módulo de Pedidos y Empaquetado</h2>
-          <p>Reabastecimiento con proveedores, fases operativas y avance del outsourcer.</p>
+          <h2>Pedidos</h2>
+          <p>Seguimiento y gestión de pedidos — Panela Buenos Aires</p>
         </div>
-        <button
-          type="button"
-          className="btn-green"
-          onClick={() => setMostrarForm((v) => !v)}
-        >
-          {mostrarForm ? "Cerrar formulario" : "+ Solicitar a proveedor"}
+        <button type="button" className="btn btn-principal" onClick={abrirCrear}>
+          + Registrar pedido
         </button>
       </div>
 
       {error && <div className="alert-error">{error}</div>}
 
-      <div className="mod-toolbar">
+      <div className="filtros">
         <select
           className="mod-select"
           value={filtroFase}
@@ -169,172 +376,82 @@ export default function Pedidos() {
         >
           <option value="Todos">Todas las fases</option>
           {FASES_PEDIDO.map((fase) => (
-            <option key={fase} value={fase}>{fase}</option>
+            <option key={fase} value={fase}>
+              {fase}
+            </option>
           ))}
         </select>
       </div>
 
-      {mostrarForm && (
-        <form className="mod-card mod-form" onSubmit={crearPedido}>
-          <h3>Registrar pedido a proveedor</h3>
+      {cargando ? (
+        <div className="mod-card empty-cell">Cargando pedidos...</div>
+      ) : filtrados.length === 0 ? (
+        <div className="mod-card empty-cell">No hay pedidos registrados.</div>
+      ) : (
+        <div className="pedidos-grid">
+          {filtrados.map((ped) => {
+            const fase = ped.faseActual || "En preparacion";
+            const porcentaje = PORCENTAJE_POR_FASE[fase] ?? 70;
+            const esRecibido = fase === "Llegada";
+            const estadoTexto = esRecibido
+              ? "Recibido"
+              : fase === "Cancelado"
+              ? "Cancelado"
+              : "En proceso";
+            const claseEstado = esRecibido
+              ? "estado activo"
+              : fase === "Cancelado"
+              ? "estado inactivo"
+              : "estado pendiente";
 
-          <div className="mod-field">
-            <label>Proveedor / Trapiche</label>
-            <input
-              className="mod-input"
-              required
-              value={form.proveedor}
-              onChange={(e) => setForm({ ...form, proveedor: e.target.value })}
-            />
-          </div>
+            return (
+              <div className="pedido-card" key={ped.id}>
+                <div className="pedido-header">
+                  <strong>
+                    {ped.codigo || `PED-${String(ped.id).padStart(3, "0")}`}
+                  </strong>
+                  <span className={claseEstado}>{estadoTexto}</span>
+                </div>
 
-          <div className="mod-field">
-            <label>Empleado / Outsourcer empaquetado</label>
-            <input
-              className="mod-input"
-              value={form.empleadoOutsourcer}
-              onChange={(e) =>
-                setForm({ ...form, empleadoOutsourcer: e.target.value })
-              }
-            />
-          </div>
+                <h3>{ped.productoNombre || "Panela cuadrada"}</h3>
+                <p>Cantidad solicitada: {ped.cantidad} unidades</p>
 
-          <div className="mod-field">
-            <label>Presentación de panela</label>
-            <select
-              className="mod-select"
-              value={form.productoId}
-              onChange={(e) => setForm({ ...form, productoId: e.target.value })}
-            >
-              {productos.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre} (${Number(p.precio || 0).toLocaleString("es-CO")})
-                </option>
-              ))}
-            </select>
-          </div>
+                <div className="progreso">
+                  <div className="barra">
+                    <div
+                      className="barra-progreso"
+                      style={{ width: `${porcentaje}%` }}
+                    />
+                  </div>
+                  <span>{porcentaje}%</span>
+                </div>
 
-          <div className="mod-field">
-            <label>Cantidad</label>
-            <input
-              className="mod-input"
-              type="number"
-              min="1"
-              required
-              value={form.cantidad}
-              onChange={(e) => setForm({ ...form, cantidad: e.target.value })}
-            />
-          </div>
+                <small>
+                  Fase: {esRecibido ? "Producto recibido" : fase} · Proveedor:{" "}
+                  {ped.proveedor || "Principal"}
+                </small>
 
-          <div className="mod-field">
-            <label>Fecha estimada entrega</label>
-            <input
-              className="mod-input"
-              type="date"
-              value={form.fechaEstimadaEntrega}
-              onChange={(e) =>
-                setForm({ ...form, fechaEstimadaEntrega: e.target.value })
-              }
-            />
-          </div>
-
-          <div className="mod-field">
-            <label>Fase inicial</label>
-            <select
-              className="mod-select"
-              value={form.faseActual}
-              onChange={(e) => setForm({ ...form, faseActual: e.target.value })}
-            >
-              {FASES_PEDIDO.map((fase) => (
-                <option key={fase} value={fase}>{fase}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="mod-actions">
-            <button type="submit" className="btn-green">
-              Confirmar pedido
-            </button>
-          </div>
-        </form>
+                <div className="acciones" style={{ marginTop: "16px" }}>
+                  <button
+                    type="button"
+                    className="btn btn-principal"
+                    onClick={() => abrirEditar(ped)}
+                  >
+                    Actualizar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secundario"
+                    onClick={() => abrirEliminar(ped)}
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
-
-      <div className="table-box">
-        <table className="mod-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Proveedor</th>
-              <th>Panela</th>
-              <th>Cant.</th>
-              <th>Total</th>
-              <th>Outsourcer</th>
-              <th>Fase</th>
-              <th>Empaquetado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cargando ? (
-              <tr>
-                <td colSpan="9" className="empty-cell">Cargando pedidos...</td>
-              </tr>
-            ) : filtrados.length === 0 ? (
-              <tr>
-                <td colSpan="9" className="empty-cell">No hay pedidos en esta fase.</td>
-              </tr>
-            ) : (
-              filtrados.map((ped) => (
-                <tr key={ped.id}>
-                  <td>{ped.id}</td>
-                  <td>{ped.proveedor || ped.cliente}</td>
-                  <td>{ped.productoNombre || ped.producto}</td>
-                  <td>{ped.cantidad}</td>
-                  <td>${Number(ped.total || 0).toLocaleString("es-CO")}</td>
-                  <td>{ped.empleadoOutsourcer || "—"}</td>
-                  <td>
-                    <select
-                      className="mod-select"
-                      value={ped.faseActual || ped.estado || "Solicitado"}
-                      onChange={(e) =>
-                        actualizarCampoPedido(ped, { faseActual: e.target.value })
-                      }
-                    >
-                      {FASES_PEDIDO.map((fase) => (
-                        <option key={fase} value={fase}>{fase}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <select
-                      className="mod-select"
-                      value={ped.estadoEmpaquetado || "En empaquetado"}
-                      onChange={(e) =>
-                        actualizarCampoPedido(ped, {
-                          estadoEmpaquetado: e.target.value,
-                        })
-                      }
-                    >
-                      {ESTADOS_EMPAQUETADO.map((emp) => (
-                        <option key={emp} value={emp}>{emp}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn-del"
-                      onClick={() => eliminarPedido(ped.id)}
-                    >
-                      Eliminar
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }
