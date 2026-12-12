@@ -118,15 +118,15 @@
       "estado": "Activo"
     },
     {
-      "nombre": "Carlos",
-      "apellido": "Rodriguez Zapata",
-      "correo": "calos345@gmi.com",
+      "nombre": "Cecil",
+      "apellido": "Pedrozo",
+      "correo": "danielseptimoilc@gmail.com",
       "telefono": "37773992",
       "direccion": "calle 66 f # 355",
       "rol": "Cliente",
-      "estado": "Activo",
+      "estado": "Inactivo",
       "fechaRegistro": "2026-12-11",
-      "id": "Vw9sRF4CN8s"
+      "id": "8"
     }
   ]
 }
